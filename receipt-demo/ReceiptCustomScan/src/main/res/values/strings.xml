@@ -3,6 +3,7 @@
     <string name="app_name">Custom Scan</string>
     <string name="camera_menu_title">Camera</string>
     <string name="permissions_rationale">Camera permission is required to perform scan!</string>
+    <string name="permissions_settings">Settings</string>
     <string name="no_products_found_on_receipt">No product found on receipt!</string>
     <string name="total_price">$%.2f</string>
     <string name="capture_photo">Capture</string>

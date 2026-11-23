@@ -3,11 +3,14 @@ package com.actualplatform.android.receipt.ocr.ui;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
+import android.provider.Settings;
 import android.view.View;
 import android.widget.Toast;
 
@@ -26,9 +29,10 @@ import java.util.List;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.ViewGroupCompat;
@@ -39,10 +43,7 @@ import androidx.recyclerview.widget.DividerItemDecoration;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import pub.devrel.easypermissions.AppSettingsDialog;
-import pub.devrel.easypermissions.EasyPermissions;
-
-public class MainActivity extends AppCompatActivity implements EasyPermissions.PermissionCallbacks {
+public class MainActivity extends AppCompatActivity {
 
     private ActivityMainBinding binding;
 
@@ -51,12 +52,6 @@ public class MainActivity extends AppCompatActivity implements EasyPermissions.P
     public static final String MEDIA_EXTRA = "mediaExtra";
 
     public static final String SCAN_OPTIONS_EXTRA = "scanOptionsExtra";
-
-    private static final int PERMISSIONS_REQUEST_CODE = 1000;
-
-    private static final String[] requestPermissions = {
-            Manifest.permission.CAMERA
-    };
 
     private MainViewModel viewModel;
 
@@ -75,6 +70,23 @@ public class MainActivity extends AppCompatActivity implements EasyPermissions.P
             } else {
                 viewModel.scanItems(new RecognizerResults(new Exception(getString(R.string.scan_results_error))));
             }
+        }
+    });
+
+    private final ActivityResultLauncher<String> cameraPermissionLauncher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+        if (granted) {
+            startCameraScanForResult();
+        } else if (!ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.CAMERA)) {
+            // Permanently denied: the system will no longer show the prompt.
+            new AlertDialog.Builder(this)
+                    .setMessage(R.string.permissions_rationale)
+                    .setPositiveButton(R.string.permissions_settings, (dialog, which) -> startActivity(
+                            new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", getPackageName(), null))))
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+        } else {
+            Toast.makeText(this, R.string.permissions_rationale, Toast.LENGTH_LONG).show();
         }
     });
 
@@ -173,36 +185,24 @@ public class MainActivity extends AppCompatActivity implements EasyPermissions.P
         }
 
         if (item.getItemId() == R.id.camera) {
-            if (EasyPermissions.hasPermissions(this, requestPermissions)) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                    == PackageManager.PERMISSION_GRANTED) {
                 startCameraScanForResult();
+            } else if (ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.CAMERA)) {
+                new AlertDialog.Builder(this)
+                        .setMessage(R.string.permissions_rationale)
+                        .setPositiveButton(android.R.string.ok, (dialog, which) ->
+                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA))
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show();
             } else {
-                EasyPermissions.requestPermissions(this, getString(R.string.permissions_rationale),
-                        PERMISSIONS_REQUEST_CODE, requestPermissions);
+                cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
             }
 
             return true;
         }
 
         return super.onOptionsItemSelected(item);
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-
-        EasyPermissions.onRequestPermissionsResult(requestCode, permissions, grantResults, this);
-    }
-
-    @Override
-    public void onPermissionsGranted(int requestCode, @NonNull List<String> permissions) {
-        startCameraScanForResult();
-    }
-
-    @Override
-    public void onPermissionsDenied(int requestCode, @NonNull List<String> permissions) {
-        if (EasyPermissions.somePermissionPermanentlyDenied(this, permissions)) {
-            new AppSettingsDialog.Builder(this).build().show();
-        }
     }
 
     private void startCameraScanForResult() {

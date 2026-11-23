@@ -78,7 +78,6 @@ kotlin {
 
 dependencies {
     implementation libs.material
-    implementation libs.easypermissions
     implementation libs.mlkit.barcode.scanning
 
     implementation libs.androidx.core.ktx
